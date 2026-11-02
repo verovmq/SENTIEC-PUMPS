@@ -104,7 +104,8 @@ class Fila:
 
     def actualizar_diametros(self) -> None:
         diametros = self.cuadro.ctx.sesion.diametros()
-        self.diametro.options = {d: f"{d:g} mm" for d in diametros}
+        unidad = self.cuadro.ctx.sesion.unidad_diametro()
+        self.diametro.options = {d: f"{d:g} {unidad}" for d in diametros}
         self.diametro.update()
         self.diametro.set_visibility(bool(diametros))
         if self.diametro.value not in diametros:

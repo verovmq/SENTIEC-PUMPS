@@ -116,11 +116,20 @@ CALIBRAR = [
         "Eje Q: Marca 1 en el 0 y Marca 2 en el 3500, unidad m³/h.",
     ),
     Paso(
-        "Calibra la altura (H) y los demás ejes verticales",
-        "Abre **«H — Altura manométrica»** y repite lo mismo: **«Unidad»**, **«Marca 1»** + "
-        "**«Valor 1»**, **«Marca 2»** + **«Valor 2»** y **«Guardar eje»**.\n\n"
-        "En los ejes verticales solo cuenta la **altura** del clic: haz clic a la altura de la raya, "
-        "sobre el eje o sobre la línea horizontal de la cuadrícula que sale de ella.",
+        "Calibra la altura (H)",
+        "Es igual que el eje Q, pero con el eje **vertical** de la altura (el de la izquierda, en metros "
+        "o pies). Abre **«H — Altura manométrica»** y:\n\n"
+        "1. En **«Unidad»** elige la del eje de altura (m, ft…).\n"
+        "2. **«Escala»**: **lineal**.\n"
+        "3. Pulsa **«Marca 1»** y haz clic en la imagen sobre un número **bajo** del eje de altura "
+        "(por ejemplo el **0**). Escribe ese número en **«Valor 1»**.\n"
+        "4. Pulsa **«Marca 2»** y haz clic sobre un número **alto** del mismo eje, lo más arriba posible "
+        "(por ejemplo el **250**). Escribe ese número en **«Valor 2»**.\n"
+        "5. Pulsa **«Guardar eje»**. El título del eje muestra **✔** y la unidad.\n\n"
+        "**¿Dónde exactamente hago el clic?** En un eje vertical el programa solo usa **lo alto o "
+        "bajo** que esté el clic, no si está más a la izquierda o a la derecha. Así que vale hacer "
+        "clic justo sobre la rayita del número en el eje, o en cualquier punto de la línea horizontal "
+        "de la cuadrícula que sale de ese número: todos esos puntos están a la misma altura.",
         "calibrar_eje_h.png",
         "Eje H: Marca 1 en el 0 y Marca 2 en el 250, unidad m.",
     ),
@@ -153,11 +162,16 @@ DIGITALIZAR = [
     Paso(
         "Rellena «Nueva curva»",
         "- **«Magnitud»**: qué es la curva (H, η, NPSH o P).\n"
-        "- **«Diámetro impulsor (mm)»**: escribe el diámetro si la curva es de un impulsor concreto "
+        "- **«Diámetro impulsor»**: escribe el diámetro si la curva es de un impulsor concreto "
         "(por ejemplo **738**). Déjalo **vacío** si la curva vale para todos (por ejemplo, una única "
         "curva de NPSH o de eficiencia). Ver el paso 3 si el gráfico tiene varios diámetros.\n"
-        "- **«Grado»**: grado del polinomio. Deja **3**. Usa **4** si la curva tiene un máximo marcado "
-        "(la eficiencia) o forma de S, y **2** si es casi recta.\n"
+        "- **«Unidad del diámetro»**: la que usa el gráfico: **mm**, **in** (pulgadas) o **cm**. Si es "
+        "otra, escríbela y pulsa Intro. No conviertas: si el gráfico dice 10 in, pon 10 e **in**. "
+        "Todas las curvas de la bomba deben usar la misma unidad.\n"
+        "- **«Grado del polinomio»**: la fórmula que representa la curva (2 = parábola, 3 = algo más "
+        "flexible…). Deja **3**. Usa **4** si la curva tiene un máximo marcado (la eficiencia) o forma "
+        "de S, y **2** si es casi recta. Si el **R²** de la curva digitalizada no se acerca a 1, "
+        "bórrala y repítela con un grado más.\n"
         "- Si la magnitud es **η**, elige **«η(Q) con su propio eje»** para una curva de eficiencia "
         "normal (con su eje en %). La otra opción es para las curvas de igual rendimiento (paso 9).",
     ),
@@ -166,9 +180,9 @@ DIGITALIZAR = [
         "Muchos fabricantes dibujan en la **misma gráfica** una curva de H **por cada diámetro** del "
         "impulsor (por ejemplo 768, 738 y 608 mm, con el diámetro escrito junto a la curva). Todas "
         "están en el **mismo panel**; cada una se digitaliza **por separado** con **su diámetro**:\n\n"
-        "1. **«Magnitud»** = H, **«Diámetro impulsor (mm)»** = **768**, clic 1 y clic 2 sobre la curva "
+        "1. **«Magnitud»** = H, **«Diámetro impulsor»** = **768** (unidad **mm**), clic 1 y clic 2 sobre la curva "
         "de 768 y **«Digitalizar curva»**.\n"
-        "2. Cambia **«Diámetro impulsor (mm)»** a **738**, clics sobre la curva de 738 y "
+        "2. Cambia **«Diámetro impulsor»** a **738**, clics sobre la curva de 738 y "
         "**«Digitalizar curva»**.\n"
         "3. Lo mismo con **608**.\n\n"
         "No hay límite: digitaliza tantas curvas como diámetros tenga el gráfico. Antes de cada "
@@ -213,7 +227,11 @@ DIGITALIZAR = [
         "aparece en la lista **«Curvas digitalizadas»** con:\n\n"
         "- **R²**: lo bien que el polinomio sigue los puntos. Lo normal es **0,99 o más**.\n"
         "- El **rango válido** (de qué Q a qué Q).\n"
-        "- Avisos **⚠** si algo fue raro (un salto, un tramo no encontrado).\n\n"
+        "- Avisos **⚠** si algo fue raro. Por ejemplo, «Entre tu clic 1 y tu clic 2 … la curva se "
+        "cruza o se toca con otra» significa que, entre esos dos clics, el programa pasó por un cruce "
+        "y no está seguro de haber seguido la curva buena; la posición se da en píxeles desde el "
+        "borde izquierdo de la imagen. Mira ese tramo y, si la línea negra se fue por otra curva, "
+        "repite la curva con un clic más justo después del cruce (paso 5) o corrígela con ✏ (paso 7).\n\n"
         "Comprueba que la línea negra va **justo encima** del trazo original. Si en algún tramo se "
         "separa o se va por otra curva, tienes dos opciones:\n\n"
         "- **Corregir solo ese tramo** con el lápiz ✏ de la curva (paso siguiente).\n"
@@ -252,7 +270,7 @@ DIGITALIZAR = [
         "1. **«Magnitud»**: η — eficiencia, y elige **«Curva de igual rendimiento (sobre H–Q)»**.\n"
         "2. **«η de la curva (%)»**: el número escrito en la curva (por ejemplo **75**).\n"
         "3. **«Rama»**: rama izquierda o rama derecha.\n"
-        "4. Deja **«Diámetro impulsor (mm)»** vacío y **«Grado»** en 2 o 3.\n"
+        "4. Deja **«Diámetro impulsor»** vacío y **«Grado del polinomio»** en 2 o 3.\n"
         "5. Clics **de abajo arriba**: clic 1 en el extremo **inferior** de la rama y clic 2 en el "
         "**superior**. Pulsa **«Digitalizar curva»**.\n\n"
         "Repite con la otra rama y con cada valor de η. Si un valor solo aparece a un lado, "

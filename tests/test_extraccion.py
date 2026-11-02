@@ -77,6 +77,10 @@ def test_avisa_si_el_hueco_es_demasiado_largo(mascara):
     m[:, int(xa) : int(xa) + 250] = False  # mucho más que el salto máximo para este grosor
     s = seguir_curva(m, [semilla(COEF_H, EJE_H, 0), semilla(COEF_H, EJE_H, Q_FIN)])
     assert any("hueco" in a for a in s.avisos)
+    # El aviso habla de clics y de la posición en la imagen, no de términos internos.
+    (aviso,) = s.avisos
+    assert aviso.startswith("Entre tu clic 1 y tu clic 2") and "borde izquierdo" in aviso
+    assert "semilla" not in aviso.lower()
 
 
 def test_un_valor_por_columna_y_x_creciente(mascara):
@@ -100,8 +104,9 @@ def test_independiente_de_la_resolucion():
 
 @pytest.mark.parametrize("semillas", [[(100, 200)], [(100, 200), (100, 300)]])
 def test_semillas_invalidas(mascara, semillas):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="clics") as e:
         seguir_curva(mascara, semillas)
+    assert "semilla" not in str(e.value).lower()
 
 
 def test_funcion_de_y_equivale_a_trasponer(mascara):

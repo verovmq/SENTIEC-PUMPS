@@ -72,6 +72,19 @@ def test_curva_digitalizada_va_a_las_graficas(sesion):
     assert not [t for t in sesion.gestor.figura(GRAFICA_ALTURA).data if t.meta == META_CURVA]
 
 
+def test_unidad_del_diametro_original_y_unica(sesion):
+    assert sesion.unidad_diametro() == "mm"
+    with pytest.raises(ValueError, match="«mm»"):
+        sesion.digitalizar_curva(0, [(120, 334.5), (577, 452)], Magnitud.ALTURA, diametro=29, unidad_diametro="in")
+    sesion.quitar_curva(0)
+    assert sesion.unidad_diametro() is None
+    c = sesion.digitalizar_curva(0, [(120, 334.5), (577, 452)], Magnitud.ALTURA, diametro=29, unidad_diametro="in")
+    assert c.ajustada.etiqueta == "H – 29 in" and c.ajustada.diametro == 29  # sin convertir
+    assert sesion.unidad_diametro() == "in"
+    # Una curva sin diámetro no exige unidad.
+    sesion.digitalizar_curva(0, [(120, 334.5), (577, 452)], Magnitud.ALTURA, unidad_diametro="mm")
+
+
 def test_umbral_vista_previa_y_mascara(sesion):
     previa = sesion.vista_previa(0, umbral=150)
     assert previa.dtype == bool and previa.shape == (520, 593)

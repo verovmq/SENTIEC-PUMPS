@@ -227,13 +227,22 @@ def _seguir_tramo(
         if abs(y_ida - vuelta[0][1]) <= par.tolerancia:
             return puntos, None  # ida y vuelta coinciden en la unión
         return puntos, (
-            f"el seguimiento no une las semillas sin ambigüedad cerca de {eje}={x_corte:.0f} px "
-            "(posible cruce con otra curva). Revisa ese tramo o añade una semilla tras el cruce."
+            f"a unos {x_corte:.0f} px del {_borde(eje)} de la imagen la curva se cruza o se toca con otra "
+            "y el programa no está seguro de haber seguido la correcta. Mira ese tramo: si la línea "
+            "ajustada se va por otra curva, bórrala (🗑) y digitalízala de nuevo con un clic más sobre "
+            "la curva justo después del cruce (o corrígela con ✏)."
         )
     return puntos, (
-        f"hay un hueco sin trazo entre {eje}={xs_ida.max():.0f} y {eje}={x_corte:.0f} px. "
-        "Revisa ese tramo o añade una semilla dentro del hueco."
+        f"entre {xs_ida.max():.0f} y {x_corte:.0f} px del {_borde(eje)} de la imagen la curva tiene un "
+        "hueco (no se ve el trazo). Mira ese tramo: si la línea ajustada se desvía, bórrala (🗑) y "
+        "digitalízala de nuevo con un clic más sobre la curva dentro del hueco, o sube un poco el "
+        "«Umbral de oscuridad»."
     )
+
+
+def _borde(eje: str) -> str:
+    """Borde de la imagen desde el que se mide la posición de un aviso."""
+    return "borde izquierdo" if eje == "x" else "borde superior"
 
 
 def seguir_curva(
@@ -258,10 +267,13 @@ def _seguir(mascara: np.ndarray, semillas, grosor: float | None, eje: str) -> Se
     """Seguimiento con la variable independiente en la primera coordenada (columna)."""
     s = sorted((float(x), float(y)) for x, y in semillas)
     if len(s) < 2:
-        raise ValueError("Se necesitan al menos 2 semillas (inicio y fin de la curva).")
+        raise ValueError("Haz al menos 2 clics sobre la curva (inicio y fin).")
     if len({round(x) for x, _ in s}) != len(s):
         linea = "columna" if eje == "x" else "fila"
-        raise ValueError(f"Dos semillas están en la misma {linea}; la curva debe ser función de {eje}.")
+        raise ValueError(
+            f"Dos de tus clics están en la misma {linea} de la imagen. "
+            + ("Cada clic debe estar a distinta distancia del borde izquierdo." if eje == "x" else "Cada clic debe estar a distinta altura.")
+        )
     par = Parametros.para_grosor(grosor if grosor is not None else grosor_local(mascara, s))
     s = [ajustar_semilla(mascara, x, y, par.radio_semilla) for x, y in s]
 
@@ -270,7 +282,8 @@ def _seguir(mascara: np.ndarray, semillas, grosor: float | None, eje: str) -> Se
     for i, (inicio, fin) in enumerate(zip(s[:-1], s[1:])):
         tramo, aviso = _seguir_tramo(mascara, inicio, fin, par, eje)
         if aviso:
-            avisos.append(f"Tramo {i + 1}: {aviso}")
+            orden = "de izquierda a derecha" if eje == "x" else "de arriba abajo"
+            avisos.append(f"Entre tu clic {i + 1} y tu clic {i + 2} (contando {orden}), {aviso}")
         puntos += [q for q in tramo if inicio[0] <= q[0] <= fin[0]]
 
     xy = np.array(puntos)
@@ -313,6 +326,7 @@ def digitalizar(
     funcion_de: str = "x",
     nivel: float | None = None,
     rama: Rama | None = None,
+    unidad_diametro: str = "mm",
 ) -> tuple[CurvaDigitalizada, list[str]]:
     """Sigue la curva, la limpia, la remuestrea y la pasa a unidades de los ejes.
 
@@ -334,6 +348,7 @@ def digitalizar(
         x=np.asarray(valor_desde_pixel(eje_x, px), dtype=float),
         y=np.asarray(valor_desde_pixel(eje_y, py), dtype=float),
         diametro=diametro,
+        unidad_diametro=unidad_diametro,
         funcion_de=funcion_de,
         nivel=nivel,
         rama=rama,

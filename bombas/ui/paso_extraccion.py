@@ -9,7 +9,7 @@ from __future__ import annotations
 from nicegui import run, ui
 
 from bombas.core.ajuste import GRADO_MAXIMO, GRADO_MINIMO, GRADO_POR_DEFECTO
-from bombas.core.modelos import Magnitud, Rama
+from bombas.core.modelos import UNIDADES_SUGERIDAS, Magnitud, Rama
 from bombas.graficas.estilos import NEGRO
 from bombas.ui import guia
 from bombas.ui.lienzo import AYUDA, Lienzo
@@ -73,12 +73,18 @@ def crear(ctx) -> None:
                         value=Rama.IZQUIERDA, label="Rama",
                     ).classes("w-40")
                 with ui.row().classes("items-end gap-2"):
-                    diametro = ui.number("Diámetro impulsor (mm)", value=None).classes("w-48").mark("diametro").tooltip(
+                    diametro = ui.number("Diámetro impulsor", value=None).classes("w-40").mark("diametro").tooltip(
                         "Déjalo vacío si la curva no depende del diámetro."
                     )
+                    unidad_diametro = ui.select(
+                        UNIDADES_SUGERIDAS["diametro"], value=UNIDADES_SUGERIDAS["diametro"][0],
+                        label="Unidad del diámetro", new_value_mode="add-unique",
+                    ).classes("w-40").mark("unidad-diametro").tooltip(
+                        "La del gráfico: mm, in (pulgadas)… Si no está en la lista, escríbela y pulsa Intro."
+                    )
                     grado = ui.select(
-                        list(range(GRADO_MINIMO, GRADO_MAXIMO + 1)), value=GRADO_POR_DEFECTO, label="Grado"
-                    ).classes("w-24")
+                        list(range(GRADO_MINIMO, GRADO_MAXIMO + 1)), value=GRADO_POR_DEFECTO, label="Grado del polinomio"
+                    ).classes("w-40")
                 with ui.row().classes("items-center gap-2"):
                     contador = ui.label().classes("text-sm")
                     ui.button("Borrar clics", on_click=lambda: borrar_semillas()).props("flat dense")
@@ -213,7 +219,9 @@ def crear(ctx) -> None:
             if eta_maximo.value is None:
                 actualizar_formulario()
                 raise ValueError("Escribe primero el η del punto de máximo rendimiento.")
-            p = ctx.sesion.agregar_punto_eficiencia(ctx.panel_activo, (x, y), eta_maximo.value, diametro.value)
+            p = ctx.sesion.agregar_punto_eficiencia(
+                ctx.panel_activo, (x, y), eta_maximo.value, diametro.value, unidad_diametro.value
+            )
             ui.notify(f"Punto de máximo registrado: Q={p.q:.4g}, H={p.h:.4g}, η={p.eta:g} %", type="positive")
             ctx.emitir("curvas")
             return
@@ -238,6 +246,7 @@ def crear(ctx) -> None:
                 ctx.sesion.digitalizar_curva,
                 ctx.panel_activo, list(estado["semillas"]), magnitud.value, diametro.value, int(grado.value),
                 nivel=nivel.value if iso else None, rama=rama.value if iso else None,
+                unidad_diametro=unidad_diametro.value,
             )
         finally:
             aviso.dismiss()

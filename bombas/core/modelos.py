@@ -27,6 +27,7 @@ UNIDADES_SUGERIDAS: dict[str, list[str]] = {
     "eficiencia": ["%"],
     "npsh": ["m", "ft"],
     "potencia": ["kW", "HP", "C.V.", "CV", "PS"],
+    "diametro": ["mm", "in", "cm"],
 }
 
 
@@ -192,3 +193,7 @@ class Bomba:
 
     def diametros(self) -> list[float]:
         return sorted({c.diametro for c in self.curvas if c.diametro is not None})
+
+    def unidad_diametro(self) -> str | None:
+        """Unidad de los diámetros (todas las curvas usan la misma); None si no hay diámetros."""
+        return next((c.unidad_diametro for c in self.curvas if c.diametro is not None), None)

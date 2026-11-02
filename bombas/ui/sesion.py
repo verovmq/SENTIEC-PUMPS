@@ -218,12 +218,15 @@ class Sesion:
     def digitalizar_curva(
         self, panel: int, semillas, magnitud: Magnitud, diametro: float | None = None,
         grado: int = GRADO_POR_DEFECTO, nivel: float | None = None, rama: Rama | None = None,
+        unidad_diametro: str = "mm",
     ) -> CurvaRegistrada:
         """Sigue la curva entre las semillas, la ajusta y la añade a la bomba.
 
         Con `nivel` (η de una curva de igual rendimiento) la curva se describe como
         Q(H) sobre los ejes Q y H, con su rama izquierda/derecha.
         """
+        if diametro is not None:
+            self._validar_unidad_diametro(unidad_diametro)
         eje_x = self._eje(panel, EJE_CAUDAL)
         iso = nivel is not None
         if iso and magnitud != Magnitud.EFICIENCIA:
@@ -232,7 +235,7 @@ class Sesion:
         funcion_de = "y" if iso else "x"
         curva, avisos = digitalizar(
             self.mascara(panel), semillas, eje_x, eje_y, magnitud, diametro,
-            funcion_de=funcion_de, nivel=nivel, rama=rama,
+            funcion_de=funcion_de, nivel=nivel, rama=rama, unidad_diametro=unidad_diametro,
         )
         ajustada = ajustar(curva, grado, eje_x.unidad, eje_y.unidad)
         trazado = _trazado(ajustada, eje_x, eje_y)
@@ -308,7 +311,9 @@ class Sesion:
         del self.curvas[indice]
         self.actualizar_graficas()
 
-    def agregar_punto_eficiencia(self, panel: int, punto, eta: float, diametro: float | None = None) -> PuntoEficiencia:
+    def agregar_punto_eficiencia(
+        self, panel: int, punto, eta: float, diametro: float | None = None, unidad_diametro: str = "mm"
+    ) -> PuntoEficiencia:
         """Punto de máximo rendimiento a partir de un clic (x, y) y su η."""
         niveles = [c.ajustada.nivel for c in self.curvas if c.ajustada.es_iso_eficiencia]
         if not niveles:
@@ -317,7 +322,7 @@ class Sesion:
             raise ValueError(f"El punto de máximo rendimiento debe superar la curva más interna ({max(niveles):g} %).")
         q = float(valor_desde_pixel(self._eje(panel, EJE_CAUDAL), punto[0]))
         h = float(valor_desde_pixel(self._eje(panel, "H"), punto[1]))
-        p = PuntoEficiencia(q, h, float(eta), diametro)
+        p = PuntoEficiencia(q, h, float(eta), diametro, unidad_diametro)
         self.puntos_eficiencia.append(p)
         self.actualizar_graficas()
         return p
@@ -332,6 +337,18 @@ class Sesion:
 
     def diametros(self) -> list[float]:
         return self.bomba.diametros()
+
+    def unidad_diametro(self) -> str | None:
+        return self.bomba.unidad_diametro()
+
+    def _validar_unidad_diametro(self, unidad: str) -> None:
+        """Todas las curvas de la bomba deben dar el diámetro en la misma unidad (sin convertir)."""
+        actual = self.unidad_diametro()
+        if actual is not None and unidad != actual:
+            raise ValueError(
+                f"Las curvas ya digitalizadas tienen el diámetro en «{actual}». Usa esa misma unidad "
+                f"(o borra esas curvas si la unidad estaba mal)."
+            )
 
     def actualizar_graficas(self) -> None:
         """Redibuja las curvas en las MISMAS figuras de la sesión (nunca crea otras)."""
