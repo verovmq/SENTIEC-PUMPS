@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bombas"
-version = "0.1.0"
+version = "1.0.0"
 description = "Digitalizador de curvas de fabricante de bombas centrífugas (visión por computador clásica, sin IA)"
 requires-python = ">=3.11"
 dependencies = [

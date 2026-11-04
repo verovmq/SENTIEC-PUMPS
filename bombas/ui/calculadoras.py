@@ -122,6 +122,8 @@ class Fila:
         ctx, n = self.cuadro.ctx, self.cuadro.numero
         q = self.q.value if self.q else None
         h = self.h.value if self.h else None
+        ctx.sesion.anotar_fila(n, self.indice, q=q, h=h, diametro=self.diametro.value)
+        ctx.cambios = True  # se guarda con el proyecto (autoguardado)
         falta_diametro = bool(ctx.sesion.diametros()) and self.diametro.value is None
         if (self.q and q is None) or (self.h and h is None) or falta_diametro:
             ctx.sesion.quitar_fila(n, self.indice)
@@ -138,8 +140,18 @@ class Fila:
         self._mostrar(lineas)
         self.cuadro.refrescar_graficas()
 
+    def rellenar(self, datos: dict) -> None:
+        """Escribe los valores guardados de la fila (el diámetro primero: sus opciones ya existen)."""
+        if datos.get("diametro") in self.diametro.options:
+            self.diametro.value = datos["diametro"]
+        if self.q is not None:
+            self.q.value = datos.get("q")
+        if self.h is not None:
+            self.h.value = datos.get("h")
+
     def quitar(self) -> None:
-        self.cuadro.ctx.sesion.quitar_fila(self.cuadro.numero, self.indice)
+        self.cuadro.ctx.sesion.borrar_fila(self.cuadro.numero, self.indice)
+        self.cuadro.ctx.cambios = True
         self.cuadro.filas_activas.remove(self)
         self.contenedor.delete()
         self.cuadro.refrescar_graficas()
@@ -158,11 +170,26 @@ class Cuadro:
             ui.button("Agregar", icon="add", on_click=self.agregar).props("outline dense").style(
                 f"color:{color} !important"
             ).mark(f"agregar-c{numero}")
-        self.agregar()
+        self.cargar_filas()
 
-    def agregar(self) -> None:
-        self.filas_activas.append(Fila(self, self._siguiente))
+    def agregar(self) -> Fila:
+        fila = Fila(self, self._siguiente)
+        self.filas_activas.append(fila)
         self._siguiente += 1  # cada fila conserva su índice (y su tono) aunque se borren otras
+        return fila
+
+    def cargar_filas(self) -> None:
+        """Rehace las filas con las guardadas en la sesión (al abrir un proyecto); si no hay, una vacía."""
+        for fila in self.filas_activas:
+            fila.contenedor.delete()
+        self.filas_activas, self._siguiente = [], 0
+        guardadas = self.ctx.sesion.filas_de(self.numero)
+        if not guardadas:
+            self.agregar()
+            return
+        for indice, datos in guardadas:
+            self._siguiente = indice
+            self.agregar().rellenar(datos)
 
     def recalcular(self) -> None:
         for fila in self.filas_activas:
@@ -192,6 +219,12 @@ def crear(ctx) -> None:
             c.recalcular()
         refrescar_graficas()
 
+    def al_abrir_proyecto() -> None:
+        for c in cuadros:
+            c.cargar_filas()
+        al_cambiar_curvas()
+
     ctx.al("curvas", al_cambiar_curvas)
     ctx.al("imagen", al_cambiar_curvas)
+    ctx.al("proyecto", al_abrir_proyecto)
     al_cambiar_curvas()

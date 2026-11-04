@@ -28,6 +28,7 @@ from bombas.core.calibracion import (
     valor_desde_pixel,
 )
 from bombas.core.carga import cargar_bytes, es_pdf, paginas_pdf
+from bombas.core import exportar, persistencia
 from bombas.core.extraccion import digitalizar
 from bombas.core.modelos import (
     Bomba,
@@ -98,7 +99,11 @@ class Sesion:
         self._paneles_creados = 0  # numera los paneles sin repetir nombres aunque se borren
         self.curvas: list[CurvaRegistrada] = []
         self.puntos_eficiencia: list[PuntoEficiencia] = []
+        # Entradas de las filas de las calculadoras {(cuadro, fila): {"q", "h", "diametro"}},
+        # para guardarlas con el proyecto.
+        self.filas: dict[tuple[int, int], dict] = {}
         self.gestor = GestorGraficas(Bomba())
+        self._imagen_codificada: tuple[int, str] | None = None  # (id de la imagen, PNG en base64)
 
     # --- carga ------------------------------------------------------------------
 
@@ -372,4 +377,100 @@ class Sesion:
         return resultado
 
     def quitar_fila(self, cuadro: int, fila: int) -> None:
+        """Quita de las gráficas los puntos de una fila (la fila sigue existiendo)."""
         self.gestor.quitar_grupo(_grupo(cuadro, fila))
+
+    def anotar_fila(self, cuadro: int, fila: int, q=None, h=None, diametro=None) -> None:
+        """Recuerda lo escrito en una fila de una calculadora (se guarda con el proyecto)."""
+        self.filas[(cuadro, fila)] = {"q": q, "h": h, "diametro": diametro}
+
+    def borrar_fila(self, cuadro: int, fila: int) -> None:
+        self.quitar_fila(cuadro, fila)
+        self.filas.pop((cuadro, fila), None)
+
+    def filas_de(self, cuadro: int) -> list[tuple[int, dict]]:
+        return sorted((f, datos) for (c, f), datos in self.filas.items() if c == cuadro)
+
+    # --- guardar y abrir proyectos ----------------------------------------------------------
+    # El estado completo cabe en un dict JSON (ver core/persistencia.py). No se guardan
+    # el historial de «Deshacer» ni las máscaras (se recalculan al digitalizar).
+
+    def _imagen_texto(self) -> str:
+        # La imagen solo cambia al cargar o enderezar: se codifica una vez (el autoguardado es frecuente).
+        if self._imagen_codificada is None or self._imagen_codificada[0] != id(self.imagen):
+            self._imagen_codificada = (id(self.imagen), persistencia.imagen_a_texto(self.imagen))
+        return self._imagen_codificada[1]
+
+    def a_dict(self) -> dict:
+        """Proyecto completo (sin la cabecera de formato y versión)."""
+        m = persistencia.modelo_a_dict
+        return {
+            "nombre_archivo": self.nombre_archivo,
+            "angulo": self.angulo,
+            "imagen": self._imagen_texto() if self.imagen is not None else None,
+            "paneles_creados": self._paneles_creados,
+            "paneles": [
+                {"nombre": p.nombre, "recuadro": list(p.recuadro), "umbral": p.umbral,
+                 "ejes": [m(e) for e in p.ejes.values()]}
+                for p in self.paneles
+            ],
+            "curvas": [
+                {"panel": c.panel, "clics": [list(s) for s in c.semillas], "digitalizada": m(c.digitalizada),
+                 "ajustada": m(c.ajustada), "avisos": list(c.avisos), "editada": c.editada}
+                for c in self.curvas
+            ],
+            "puntos_eficiencia": [m(p) for p in self.puntos_eficiencia],
+            "filas": [{"cuadro": c, "fila": f, **datos} for (c, f), datos in sorted(self.filas.items())],
+        }
+
+    def a_bytes(self) -> bytes:
+        return persistencia.a_bytes(self.a_dict())
+
+    def restaurar(self, proyecto: dict) -> None:
+        """Sustituye el estado por el de un proyecto. Las gráficas son las mismas (regla 6).
+
+        Si el proyecto no es válido no se cambia nada (ValueError).
+        """
+        try:
+            imagen = persistencia.imagen_desde_texto(proyecto["imagen"]) if proyecto.get("imagen") else None
+            paneles = [
+                Panel(p["nombre"], tuple(int(v) for v in p["recuadro"]), int(p["umbral"]),
+                      {e["nombre"]: persistencia.eje_desde_dict(e) for e in p["ejes"]})
+                for p in proyecto["paneles"]
+            ]
+            curvas = []
+            for c in proyecto["curvas"]:
+                panel = paneles[c["panel"]]
+                ajustada = persistencia.ajustada_desde_dict(c["ajustada"])
+                eje_y = "H" if ajustada.es_iso_eficiencia else EJE_DE_MAGNITUD[ajustada.magnitud]
+                curvas.append(CurvaRegistrada(
+                    c["panel"], [tuple(s) for s in c["clics"]], persistencia.digitalizada_desde_dict(c["digitalizada"]),
+                    ajustada, list(c["avisos"]), _trazado(ajustada, panel.ejes[EJE_CAUDAL], panel.ejes[eje_y]),
+                    bool(c.get("editada", False)),
+                ))
+            puntos = [persistencia.punto_desde_dict(p) for p in proyecto["puntos_eficiencia"]]
+            filas = {(int(f["cuadro"]), int(f["fila"])): {k: f.get(k) for k in ("q", "h", "diametro")}
+                     for f in proyecto.get("filas", [])}
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise ValueError(f"El proyecto está incompleto o dañado ({type(e).__name__}: {e}).") from e
+        self.imagen, self.nombre_archivo, self.angulo = imagen, proyecto.get("nombre_archivo", ""), float(proyecto.get("angulo", 0))
+        self.paneles, self.curvas, self.puntos_eficiencia, self.filas = paneles, curvas, puntos, filas
+        self._paneles_creados = int(proyecto.get("paneles_creados", len(paneles)))
+        self.gestor.quitar_puntos()
+        self.actualizar_graficas()
+
+    def vaciar(self) -> None:
+        """Sin imagen, paneles, curvas ni filas (las gráficas siguen siendo las mismas, vacías)."""
+        self.restaurar({"imagen": None, "paneles": [], "curvas": [], "puntos_eficiencia": [], "filas": []})
+
+    def restaurar_bytes(self, datos: bytes) -> None:
+        self.restaurar(persistencia.desde_bytes(datos))
+
+    def excel(self) -> bytes:
+        """Polinomios, puntos y filas de las calculadoras en un .xlsx (unidades originales)."""
+        if not self.curvas:
+            raise ValueError("No hay curvas digitalizadas que exportar.")
+        filas = [{"cuadro": c, "fila": f, **datos} for (c, f), datos in sorted(self.filas.items())]
+        return exportar.libro_excel(
+            self.bomba, [(c.digitalizada, c.ajustada) for c in self.curvas], filas, self.nombre_archivo
+        )

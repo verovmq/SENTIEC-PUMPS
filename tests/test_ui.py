@@ -6,17 +6,21 @@ de 738 mm y usar los tres cuadros de cálculo, agregando y quitando filas.
 Los elementos se buscan por marcador (`.mark(...)`) para no depender de textos.
 """
 
+import asyncio
+import json
 import re
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from nicegui import ElementFilter, ui
 from nicegui.elements.upload_files import SmallFileUpload
 from nicegui.testing import User
+from openpyxl import load_workbook
 
 from bombas.core.calculadoras import calcular_caudal
 from bombas.graficas.estilos import AZUL, CUADRO_CAUDAL, MORADO, NARANJA
-from bombas.ui.app import pagina
+from bombas.ui.app import pagina, ruta_autoguardado
 from bombas.ui.calculadoras import lineas_resultado
 from bombas_prueba import COEF_JOROBA, bomba_tipo_a
 
@@ -67,7 +71,7 @@ async def user_con_curva(user: User) -> User:
     """Hasta tener digitalizada la curva de 738 mm."""
     ui.page("/")(pagina)
     await user.open("/")
-    subida = user.find(ui.upload).elements.pop()
+    subida = elemento(user, "subir-archivo")
     await subida.handle_uploads([SmallFileUpload("curvaBOMBA1.png", "image/png", IMAGEN.read_bytes())])
     await user.should_see("807 × 819 px")
 
@@ -196,4 +200,59 @@ async def test_enderezar_con_paneles_avisa_sin_romper_la_pagina(user_con_curva: 
     user = user_con_curva
     user.find(marker="enderezar").click()
     await user.should_see("Endereza la imagen antes de definir paneles")
+    await user.should_see("H – 738 mm · Panel 1")  # el trabajo sigue ahí
+
+
+async def esperar_autoguardado(user: User) -> Path:
+    ruta = ruta_autoguardado()
+    for _ in range(100):  # el autoguardado va con ~1 s de margen y en segundo plano
+        if ruta.exists():
+            return ruta
+        await asyncio.sleep(0.1)
+    raise AssertionError("No se escribió el autoguardado")
+
+
+async def test_recargar_la_pagina_recupera_el_trabajo(user_con_curva: User):
+    user = user_con_curva
+    elemento(user, "c1-diametro-0").value = 738
+    elemento(user, "c1-q-0").value = 2000
+    ruta = await esperar_autoguardado(user)
+    ruta.unlink()  # el siguiente autoguardado ya incluye la fila
+    await esperar_autoguardado(user)
+
+    await user.open("/")  # como pulsar F5: página nueva, sesión nueva
+    await user.should_see("Se recuperó el trabajo guardado automáticamente (curvaBOMBA1.png")
+    await user.should_see("H – 738 mm · Panel 1")
+    assert elemento(user, "c1-q-0").value == 2000 and elemento(user, "c1-diametro-0").value == 738
+    assert "H = 175" in resultado(user, "c1-resultado-0")
+
+
+async def test_guardar_empezar_de_cero_abrir_y_exportar(user_con_curva: User):
+    user = user_con_curva
+    user.find(marker="guardar-proyecto").click()
+    proyecto = (await user.download.next(timeout=10)).content
+    assert json.loads(proyecto)["nombre_archivo"] == "curvaBOMBA1.png"
+
+    await esperar_autoguardado(user)
+    user.find(marker="empezar-de-cero").click()
+    user.find(marker="confirmar-empezar-de-cero").click()
+    await user.should_see("Trabajo borrado")
+    await user.should_not_see("H – 738 mm · Panel 1")
+    assert not ruta_autoguardado().exists()
+
+    await elemento(user, "abrir-proyecto").handle_uploads(
+        [SmallFileUpload("curvaBOMBA1.bomba.json", "application/json", proyecto)]
+    )
+    await user.should_see("Proyecto abierto: curvaBOMBA1.png.")
+    await user.should_see("H – 738 mm · Panel 1")
+
+    user.find(marker="exportar-excel").click()
+    libro = load_workbook(BytesIO((await user.download.next(timeout=10)).content))
+    assert libro["Polinomios"]["A2"].value == "H – 738 mm"
+
+
+async def test_abrir_un_archivo_que_no_es_proyecto_avisa(user_con_curva: User):
+    user = user_con_curva
+    await elemento(user, "abrir-proyecto").handle_uploads([SmallFileUpload("x.json", "application/json", b"{}")])
+    await user.should_see("no es un proyecto de este programa")
     await user.should_see("H – 738 mm · Panel 1")  # el trabajo sigue ahí

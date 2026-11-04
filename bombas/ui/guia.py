@@ -51,7 +51,27 @@ CARGAR = [
         "Sigue en «2. Calibrar»",
         "Si la imagen se ve bien, pasa a la pestaña **«2. Calibrar»**.\n\n"
         "⚠ Cargar otro archivo (o volver a cargar) **empieza de cero**: se borran los paneles, "
-        "las calibraciones y las curvas digitalizadas.",
+        "las calibraciones y las curvas digitalizadas. Si quieres conservar el trabajo de la bomba "
+        "anterior, pulsa antes **«Guardar proyecto»** (paso siguiente).",
+    ),
+    Paso(
+        "Tu trabajo se guarda solo; «Guardar proyecto» y «Abrir proyecto»",
+        "**Guardado automático.** Cada cambio (panel, eje, curva, fila de una calculadora) se guarda "
+        "solo al cabo de un segundo. Si recargas la página, se cierra el navegador o cierras la "
+        "aplicación, al volver a abrirla aparece **«Se recuperó el trabajo guardado "
+        "automáticamente»** y todo sigue donde lo dejaste. Solo se guarda **el último trabajo**: si "
+        "cargas otra bomba, el guardado automático pasa a ser el de la nueva.\n\n"
+        "En la tarjeta **«Proyecto»** de esta pestaña:\n\n"
+        "- **«Guardar proyecto»**: descarga un archivo **.bomba.json** con todo (la imagen, los "
+        "paneles, las calibraciones, las curvas y las filas de las calculadoras). Guarda uno por "
+        "bomba; se puede abrir en otro equipo.\n"
+        "- **«Abrir proyecto»**: haz clic en el recuadro (o arrastra encima el archivo .bomba.json). "
+        "Sustituye el trabajo actual por el del archivo.\n"
+        "- **«Exportar a Excel»**: descarga un .xlsx con los **polinomios** de cada curva "
+        "(coeficientes a0…a4, fórmula, R² y rango válido), los **puntos** digitalizados y las filas de "
+        "las **calculadoras** con sus resultados, todo en las unidades del gráfico.\n"
+        "- **«Empezar de cero»**: borra todo el trabajo actual (pide confirmación). Si lo quieres "
+        "conservar, guárdalo antes con **«Guardar proyecto»**.",
     ),
 ]
 
@@ -61,7 +81,7 @@ CALIBRAR = [
         "Si el gráfico está inclinado (típico de un escaneo), pulsa **«Enderezar imagen»** "
         "**antes** de crear paneles. Si la imagen ya está recta, no cambia nada.\n\n"
         "En imágenes grandes puede tardar **hasta un minuto**: verás el aviso «Enderezando la imagen…». "
-        "Espera a que desaparezca y **no recargues la página**.",
+        "Espera a que desaparezca antes de seguir.",
     ),
     Paso(
         "Crea un panel por cada gráfico: «Nuevo panel»",
