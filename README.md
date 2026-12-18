@@ -84,23 +84,3 @@ Cada pestaña tiene una guía paso a paso con imágenes de ejemplo; se puede cer
 ```
 
 Los tests cubren la lógica numérica (calibración, extracción, ajuste, calculadoras, persistencia y exportación) y la interfaz, con el simulador de usuario de NiceGUI.
-
-## Usar este código desde otra aplicación (v2)
-
-El núcleo no depende de la interfaz, así que otra aplicación puede instalarlo como librería sin copiarlo:
-
-```powershell
-# en desarrollo, con las dos carpetas una al lado de la otra
-pip install -e ..\BOMBAS
-# o fijado a una versión publicada
-pip install "bombas @ git+https://github.com/verovmq/SENTIEC-PUMPS@v1.0.0"
-```
-
-Qué ofrece cada parte:
-
-- `bombas.core`: modelos, carga, calibración, preprocesado, extracción, ajuste, calculadoras, persistencia y exportación.
-- `bombas.graficas`: las tres figuras Plotly y sus estilos.
-- `bombas.ui.sesion.Sesion`: todo el flujo de trabajo sin interfaz. Incluye `a_bytes()`/`restaurar_bytes()` para el proyecto y `excel()` para la exportación.
-- `bombas.ui`: las pestañas NiceGUI de esta versión. Cada `paso_*.crear(ctx)` dibuja una pestaña completa, así que se pueden reutilizar como una sección.
-
-La v1 se mantiene estable y la v2 actualiza la dependencia cuando quiere recibir arreglos.
